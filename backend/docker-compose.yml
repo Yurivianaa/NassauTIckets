@@ -1,0 +1,13 @@
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    command: --default-time-zone=-03:00
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: nassau_tickets
+      TZ: America/Recife
+    ports: ["3306:3306"]
+    volumes: [mysqldata:/var/lib/mysql]
+volumes:
+  mysqldata:
