@@ -1,137 +1,39 @@
-# Requisitos do nassauTickets
+# Requisitos — nassauTickets
 
-## 1. Descrição
+## Requisitos funcionais
+| ID | Requisito |
+|----|-----------|
+| RF01 | O cliente (AC) emite senha SP, SG ou SE no totem, anonimamente. |
+| RF02 | Numeração `YYMMDD-PPSQ`, sequência por tipo com reinício diário. |
+| RF03 | O atendente (AA) chama a próxima senha obedecendo `[SP] → [SE|SG] → [SP] → [SE|SG]`. |
+| RF04 | Qualquer guichê atende qualquer tipo de senha. |
+| RF05 | O AA pode chamar novamente (áudio precedido por "Última chamada"), iniciar, finalizar e marcar "Não compareceu" (após 2 chamadas). |
+| RF06 | O painel mostra as 5 últimas senhas chamadas, sem exibir a próxima; áudio com prioridade, sequencial e guichê. |
+| RF07 | Expediente 07h–17h; ao fim, senhas na fila são descartadas. |
+| RF08 | Relatórios diário e mensal (emitidas/atendidas total e por tipo, detalhado, tempo médio, auditoria). |
+| RF09 | Login do atendente; perfil Gestor realiza cadastros e relatórios. |
 
-O nassauTickets é um Sistema de Controle de Atendimento para um Laboratório de Análises Clínicas.
+## Requisitos não funcionais
+| ID | Requisito |
+|----|-----------|
+| RNF01 Segurança | JWT, senhas com bcrypt, helmet, rate limit, consultas parametrizadas, CORS restrito. |
+| RNF02 Disponibilidade | Painel/totem exibem aviso e mantêm último estado se o backend/BD falhar; API responde 503. |
+| RNF03 Auditoria | Cada senha registra atendente, guichê e horários de chamadas, início e fim. |
+| RNF04 Desempenho | Índices em `tickets(service_date,status,type,seq)`; painel por polling leve (2,5 s). |
+| RNF05 Concorrência | Transação + `SELECT … FOR UPDATE` em `queue_state`; duas chamadas simultâneas nunca recebem a mesma senha. |
+| RNF06 LGPD | Nenhum dado pessoal do cliente é coletado; só dados de login dos atendentes (minimização). |
+| RNF07 Acessibilidade | Fonte legível, contraste, foco visível, `aria-live`, áudio, navegação por teclado, `prefers-reduced-motion`. |
 
-O sistema deverá controlar a emissão, organização, chamada e atendimento de senhas.
+## Regras de negócio
+- RN01 SP tem maior prioridade; SG a menor; SE é "prioridade operacional" chamada após SP.
+- RN02 Fila vazia → o sistema segue a ordem de prioridade para a próxima disponível.
+- RN03 Duas chamadas sem comparecimento → senha `NAO_COMPARECEU`.
+- RN04 Atendimentos iniciados devem ser encerrados pelo AA.
+- RN05 Um atendente só mantém uma senha ativa por vez.
 
-## 2. Agentes
+## Máquina de estados
+`EMITIDA → AGUARDANDO → CHAMADA → CHAMADA_NOVAMENTE → EM_ATENDIMENTO → ATENDIDA`
+Atalhos: `CHAMADA → EM_ATENDIMENTO`; `CHAMADA_NOVAMENTE → NAO_COMPARECEU`; `EMITIDA/AGUARDANDO → DESCARTADA` (fim do expediente).
 
-### AS — Agente Sistema
-
-Executa as ações do sistema, comunica-se com o banco de dados e demais infraestruturas, emite senhas, atualiza o painel e responde aos comandos dos demais agentes.
-
-### AA — Agente Atendente
-
-Responsável por chamar o próximo cliente e realizar o atendimento no guichê.
-
-### AC — Agente Cliente
-
-Emite sua senha por meio do totem e aguarda a chamada no painel.
-
-## 3. Tipos de senha
-
-- SP — Senha Prioritária
-- SG — Senha Geral
-- SE — Senha para retirada de Exames
-
-## 4. Regras de atendimento
-
-A regra de priorização deverá seguir:
-
-SP → SE|SG → SP → SE|SG
-
-SP possui maior prioridade.
-
-SG possui menor prioridade.
-
-SE possui atendimento operacional especial e deverá ser chamada após uma SP, quando disponível.
-
-Qualquer guichê poderá atender qualquer tipo de senha.
-
-Uma senha que não for atendida após duas chamadas deverá ser considerada não atendida.
-
-## 5. Horário de funcionamento
-
-O expediente deverá ocorrer das 07h às 17h.
-
-Atendimentos iniciados deverão ser concluídos e encerrados pelo atendente.
-
-Ao final do expediente, senhas que permanecerem na fila deverão ser descartadas.
-
-## 6. Numeração das senhas
-
-O padrão de numeração será:
-
-YYMMDD-PPSQ
-
-Onde:
-
-- YY = ano da emissão com dois dígitos;
-- MM = mês com dois dígitos;
-- DD = dia do mês com dois dígitos;
-- PP = tipo da senha;
-- SQ = sequência da senha por prioridade, com três dígitos.
-
-A sequência deverá reiniciar diariamente.
-
-## 7. Máquina de estados
-
-As senhas deverão seguir:
-
-EMITIDA
-↓
-AGUARDANDO
-↓
-CHAMADA
-↓
-CHAMADA_NOVAMENTE
-↓
-EM_ATENDIMENTO
-↓
-ATENDIDA
-
-Também poderá ocorrer:
-
-NÃO_COMPARECEU
-
-quando o cliente não comparecer após as chamadas previstas.
-
-## 8. Painel de chamadas
-
-O painel deverá apresentar as cinco últimas senhas chamadas.
-
-A próxima senha não deverá ser exibida antecipadamente.
-
-## 9. Funcionalidades do atendente
-
-O atendente deverá poder:
-
-- chamar uma nova senha;
-- iniciar o atendimento;
-- finalizar o atendimento;
-- chamar novamente uma senha.
-
-## 10. Relatórios
-
-O sistema deverá contemplar relatórios diário e mensal contendo:
-
-- quantitativo geral de senhas emitidas;
-- quantitativo geral de senhas atendidas;
-- quantitativo de senhas emitidas por prioridade;
-- quantitativo de senhas atendidas por prioridade;
-- relatório detalhado das senhas;
-- tempo médio de atendimento;
-- relatório de auditoria.
-
-## 11. Login e perfis
-
-O sistema deverá possuir login para o agente atendente.
-
-A especificação prevê um atendente com perfil adicional de gestor, responsável pelos cadastros e relatórios.
-
-O cliente deverá interagir anonimamente por meio do totem.
-
-## 12. Tecnologias
-
-O frontend deverá ser desenvolvido utilizando React.
-
-A infraestrutura indicada contempla:
-
-- MySQL 8.0;
-- Node.js LTS 22 com Express;
-- Java 21 com Spring Boot;
-- Python 3.14 com Flask/FastAPI.
-
-Para este projeto, o frontend utilizará React.
+## Desempenho dos atendimentos (indicadores)
+Tempo médio de atendimento e de espera, taxa de não comparecimento (referência histórica ≈ 5%), vazão por tipo — todos no relatório do gestor.
